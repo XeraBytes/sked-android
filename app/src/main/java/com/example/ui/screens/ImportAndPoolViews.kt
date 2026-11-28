@@ -32,16 +32,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FolderZip
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.MoreVert
@@ -81,7 +84,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -93,7 +98,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -408,7 +415,6 @@ fun ScreenshotReferenceView(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Soft clay primary extraction CTA (stays visible & legible as disabled during extraction)
         ClayPrimaryButton(
             onClick = performAnalysis,
             enabled = hasInputReady && !importState.isAnalyzing,
@@ -416,7 +422,7 @@ fun ScreenshotReferenceView(
                 .fillMaxWidth()
                 .testTag("ai_organize_button")
         ) {
-            Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Icons.Filled.DocumentScanner, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = if (importState.isAnalyzing) "Extracting classes…" else "Extract classes",
@@ -1036,7 +1042,7 @@ fun ClassPoolView(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = "Unscheduled Pool",
+                text = "Unscheduled Queue",
                 style = MaterialTheme.typography.titleLarge,
                 color = planner.inkPrimary,
                 modifier = Modifier
@@ -1049,9 +1055,9 @@ fun ClassPoolView(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier.testTag("pool_auto_arrange_button")
                 ) {
-                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Filled.GridView, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Auto-arrange", style = MaterialTheme.typography.labelLarge)
+                    Text("Auto-Place", style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -1121,7 +1127,7 @@ fun PoolClassItem(
         try {
             Color(android.graphics.Color.parseColor(ScheduleLayoutHelper.normalizeColorHex(classBlock.colorHex)))
         } catch (_: Exception) {
-            Color(0xFF2E5A4F)
+            Color(0xFF3B5B8C)
         }
     }
     var showOverflow by remember { mutableStateOf(false) }
@@ -1132,22 +1138,22 @@ fun PoolClassItem(
             .clickable(onClickLabel = "Edit ${classBlock.name}") { onClick() }
             .testTag("pool_item_${classBlock.id}"),
         colors = CardDefaults.cardColors(containerColor = planner.paperSheet),
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, planner.ruleFine),
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, planner.ruleStrong),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Min)
+                .background(cardColor.copy(alpha = if (planner.isDark) 0.14f else 0.05f))
+                .drawBehind {
+                    drawRect(
+                        color = cardColor,
+                        size = Size(3.dp.toPx(), size.height)
+                    )
+                }
+                .padding(start = 3.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .width(5.dp)
-                    .background(cardColor)
-            )
-
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1268,6 +1274,536 @@ fun PoolClassItem(
                                         onDelete()
                                     }
                                 )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Combined Queue & Sync workspace: Unscheduled Queue (with Auto-Place CTA)
+ * paired with flat architectural Sources (CCC e-GURO LMS, Extract File/Text, Reference Photo).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun QueueAndSyncScreen(
+    classes: List<ClassBlock>,
+    settings: ScheduleSettings,
+    viewModel: ScheduleViewModel,
+    initialExpandedSource: String? = null,
+    bottomDockPadding: Dp = 92.dp,
+    onClassClick: (ClassBlock) -> Unit,
+    onScheduleClick: (ClassBlock) -> Unit,
+    onDeleteClick: (ClassBlock) -> Unit,
+    onAutoArrangeClick: () -> Unit,
+    onImportReferenceClick: () -> Unit,
+    onClearReferenceClick: () -> Unit,
+    onOpenSettingsClick: () -> Unit,
+    onClassesSaved: (Int) -> Unit,
+    onViewScheduleClick: () -> Unit,
+    onConnectEguroClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val planner = ScheduleTheme.colors
+    val poolClasses = remember(classes) { classes.filter { !it.isScheduled } }
+    val importState by viewModel.importState.collectAsStateWithLifecycle()
+    val eguroState by viewModel.eguroState.collectAsStateWithLifecycle()
+
+    var expandedSource by remember(initialExpandedSource) {
+        mutableStateOf(
+            initialExpandedSource ?: when {
+                importState.parsedClasses != null ||
+                    importState.analysisError != null ||
+                    importState.isAnalyzing -> "extract"
+                else -> null
+            }
+        )
+    }
+    var showFullPhotoViewer by remember { mutableStateOf(false) }
+
+    val aiFilePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val fileName = runCatching {
+                if (uri.scheme == "content") {
+                    context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                        val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                        if (c.moveToFirst() && idx != -1) c.getString(idx) else null
+                    }
+                } else null
+            }.getOrNull() ?: uri.path?.substringAfterLast('/') ?: "Selected file"
+
+            viewModel.setImportSelectedFile(
+                uri = uri.toString(),
+                name = fileName,
+                type = context.contentResolver.getType(uri) ?: "Document"
+            )
+            expandedSource = "extract"
+        }
+    }
+
+    if (showFullPhotoViewer && settings.referenceScreenshotUri != null) {
+        ReferencePhotoZoomDialog(
+            imageUri = settings.referenceScreenshotUri,
+            onDismiss = { showFullPhotoViewer = false }
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(planner.paperBackground)
+            .verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = bottomDockPadding + 16.dp)
+            .testTag("class_pool_view"),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // 1. Unscheduled Queue section
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "QUEUE",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            letterSpacing = 1.0.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = planner.inkSecondary,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        text = if (poolClasses.isEmpty()) "No unscheduled courses"
+                        else "${poolClasses.size} unscheduled ${if (poolClasses.size == 1) "course" else "courses"}",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = planner.inkPrimary
+                    )
+                }
+                if (poolClasses.isNotEmpty()) {
+                    ClayPrimaryButton(
+                        onClick = onAutoArrangeClick,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.testTag("pool_auto_arrange_button")
+                    ) {
+                        Icon(Icons.Filled.GridView, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Auto-Place", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+
+            if (poolClasses.isEmpty()) {
+                Surface(
+                    color = planner.paperSheet,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, planner.ruleFine),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Every course is placed on your timetable.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = planner.inkSecondary,
+                        modifier = Modifier.padding(14.dp)
+                    )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    poolClasses.forEach { cls ->
+                        PoolClassItem(
+                            classBlock = cls,
+                            onClick = { onClassClick(cls) },
+                            onSchedule = { onScheduleClick(cls) },
+                            onDelete = { onDeleteClick(cls) }
+                        )
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider(color = planner.ruleStrong)
+
+        // 2. Flat architectural Sources section
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("queue_sources_section"),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "SOURCES",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    letterSpacing = 1.0.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = planner.inkSecondary,
+                modifier = Modifier.semantics { heading() }
+            )
+
+            Surface(
+                color = planner.paperSheet,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, planner.ruleStrong),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column {
+                    // Row A: CCC e-GURO LMS
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onConnectEguroClick)
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                            .testTag("connect_eguro_button"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Filled.School,
+                            contentDescription = null,
+                            tint = planner.inkPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "CCC e-GURO LMS",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = planner.inkPrimary
+                            )
+                            Text(
+                                text = if (eguroState.savedUsername.isNotBlank()) {
+                                    "Connected as ${eguroState.savedUsername} · Tap to sync"
+                                } else {
+                                    "Sign in natively to detect enrolled classes"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = planner.inkSecondary
+                            )
+                        }
+                        if (eguroState.savedUsername.isNotBlank()) {
+                            TextButton(
+                                onClick = { viewModel.disconnectEguro(context) },
+                                modifier = Modifier.testTag("disconnect_eguro_button")
+                            ) {
+                                Text("Disconnect", color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = planner.ruleFine)
+
+                    // Row B: Extract from File or Text
+                    val extractOpen = expandedSource == "extract" ||
+                        importState.parsedClasses != null ||
+                        importState.analysisError != null ||
+                        importState.isAnalyzing
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { expandedSource = if (extractOpen) null else "extract" }
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                            .testTag("source_extract_row"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Filled.DocumentScanner,
+                            contentDescription = null,
+                            tint = planner.inkPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Extract from File or Text",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = planner.inkPrimary
+                            )
+                            Text(
+                                text = "Parse schedule PDFs, photos, or pasted text",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = planner.inkSecondary
+                            )
+                        }
+                        Icon(
+                            if (extractOpen) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                            contentDescription = null,
+                            tint = planner.inkSecondary
+                        )
+                    }
+
+                    if (extractOpen) {
+                        HorizontalDivider(color = planner.ruleFine)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(planner.paperBackground)
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            val hasApiKey = AppPreferences.getEffectiveGeminiApiKey(context).isNotBlank()
+                            if (!hasApiKey) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Add a Gemini API key in Settings for AI extraction.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = planner.inkSecondary,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    PaperOutlinedButton(
+                                        onClick = onOpenSettingsClick,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier.testTag("import_configure_key_button")
+                                    ) {
+                                        Text("Configure", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                            }
+
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                PaperOutlinedButton(
+                                    onClick = { viewModel.setImportInputMode("file") },
+                                    isActive = importState.inputMode == "file",
+                                    enabled = !importState.isAnalyzing,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.testTag("import_mode_file_button")
+                                ) {
+                                    Text("File / PDF", style = MaterialTheme.typography.labelMedium)
+                                }
+                                PaperOutlinedButton(
+                                    onClick = { viewModel.setImportInputMode("text") },
+                                    isActive = importState.inputMode == "text",
+                                    enabled = !importState.isAnalyzing,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.testTag("import_mode_text_button")
+                                ) {
+                                    Text("Paste Text", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+
+                            if (importState.inputMode == "file") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    PaperOutlinedButton(
+                                        onClick = { aiFilePickerLauncher.launch("*/*") },
+                                        enabled = !importState.isAnalyzing,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("select_timetable_file_box")
+                                    ) {
+                                        Icon(Icons.Filled.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = importState.selectedFileName.ifBlank { "Choose File / Image / PDF" },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (importState.selectedFileUri != null) {
+                                        IconButton(onClick = { viewModel.clearImportFile() }) {
+                                            Icon(Icons.Filled.DeleteOutline, "Clear file", tint = MaterialTheme.colorScheme.error)
+                                        }
+                                    }
+                                }
+                            } else {
+                                OutlinedTextField(
+                                    value = importState.pastedText,
+                                    onValueChange = { viewModel.setImportPastedText(it) },
+                                    enabled = !importState.isAnalyzing,
+                                    label = { Text("Paste schedule text") },
+                                    minLines = 3,
+                                    maxLines = 6,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("import_pasted_text_field")
+                                )
+                            }
+
+                            val hasInputReady = (importState.inputMode == "file" && importState.selectedFileUri != null) ||
+                                (importState.inputMode == "text" && importState.pastedText.isNotBlank())
+                            ClayPrimaryButton(
+                                onClick = { viewModel.startImportExtraction(context = context) },
+                                enabled = hasInputReady && !importState.isAnalyzing,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("ai_organize_button")
+                            ) {
+                                Text(if (importState.isAnalyzing) "Extracting…" else "Extract classes")
+                            }
+
+                            importState.analysisError?.let { err ->
+                                Text(
+                                    text = err,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.testTag("ai_error_card")
+                                )
+                            }
+
+                            val extracted = importState.parsedClasses
+                            if (extracted != null) {
+                                if (extracted.isEmpty()) {
+                                    Text(
+                                        text = "No classes detected (0 extracted).",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = planner.inkSecondary,
+                                        modifier = Modifier.testTag("ai_empty_result_card")
+                                    )
+                                } else {
+                                    Text(
+                                        text = "${extracted.size} extracted ${if (extracted.size == 1) "class" else "classes"} ready",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = planner.inkPrimary
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        ClayPrimaryButton(
+                                            onClick = {
+                                                viewModel.saveExtractedClasses { count ->
+                                                    onClassesSaved(count)
+                                                    onViewScheduleClick()
+                                                }
+                                            },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("ai_save_all_button")
+                                        ) {
+                                            Text("Save ${extracted.size} to Schedule")
+                                        }
+                                        PaperOutlinedButton(
+                                            onClick = { viewModel.clearImportResults() },
+                                            modifier = Modifier.testTag("ai_discard_button")
+                                        ) {
+                                            Text("Discard")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = planner.ruleFine)
+
+                    // Row C: Offline Reference Photo
+                    val refOpen = expandedSource == "reference" || settings.referenceScreenshotUri != null
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (settings.referenceScreenshotUri == null) onImportReferenceClick()
+                                else expandedSource = if (expandedSource == "reference") null else "reference"
+                            }
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                            .testTag("source_reference_row"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Outlined.PhotoLibrary,
+                            contentDescription = null,
+                            tint = planner.inkPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Offline Reference Photo",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = planner.inkPrimary
+                            )
+                            Text(
+                                text = if (settings.referenceScreenshotUri != null) {
+                                    "Saved on device · Tap to view or replace"
+                                } else {
+                                    "Keep a local timetable screenshot for quick access"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = planner.inkSecondary
+                            )
+                        }
+                        if (settings.referenceScreenshotUri == null) {
+                            PaperOutlinedButton(
+                                onClick = onImportReferenceClick,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.testTag("upload_screenshot_button")
+                            ) {
+                                Text("Add", style = MaterialTheme.typography.labelMedium)
+                            }
+                        } else {
+                            Icon(
+                                if (refOpen) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                contentDescription = null,
+                                tint = planner.inkSecondary
+                            )
+                        }
+                    }
+
+                    if (refOpen && settings.referenceScreenshotUri != null) {
+                        HorizontalDivider(color = planner.ruleFine)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(planner.paperBackground)
+                                .padding(12.dp)
+                                .testTag("reference_photo_preview")
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(170.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(planner.paperSheet)
+                                    .clickable { showFullPhotoViewer = true },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AsyncImage(
+                                    model = ImageRequest.Builder(context)
+                                        .data(settings.referenceScreenshotUri)
+                                        .memoryCachePolicy(CachePolicy.DISABLED)
+                                        .diskCachePolicy(CachePolicy.DISABLED)
+                                        .build(),
+                                    contentDescription = "Saved reference timetable photo",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PaperOutlinedButton(
+                                    onClick = { showFullPhotoViewer = true },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.testTag("zoom_reference_photo_button")
+                                ) {
+                                    Text("Zoom", style = MaterialTheme.typography.labelMedium)
+                                }
+                                PaperOutlinedButton(
+                                    onClick = onImportReferenceClick,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.testTag("replace_reference_photo_button")
+                                ) {
+                                    Text("Replace", style = MaterialTheme.typography.labelMedium)
+                                }
+                                PaperOutlinedButton(
+                                    onClick = onClearReferenceClick,
+                                    contentColor = MaterialTheme.colorScheme.error,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.testTag("clear_reference_photo_button")
+                                ) {
+                                    Text("Remove", style = MaterialTheme.typography.labelMedium)
+                                }
                             }
                         }
                     }

@@ -54,32 +54,32 @@ object ExportHelper {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
-        // Crisp cool studio paper background
-        canvas.drawColor(Color.parseColor("#F2F5F9"))
+        // Swiss archival stone paper background
+        canvas.drawColor(Color.parseColor("#F7F7F5"))
 
         val bgHeaderPaint = Paint().apply {
-            color = Color.parseColor("#163560")
+            color = Color.parseColor("#222220")
             style = Paint.Style.FILL
             isAntiAlias = true
         }
         val accentStripePaint = Paint().apply {
-            color = Color.parseColor("#0D9488")
+            color = Color.parseColor("#D9381E")
             style = Paint.Style.FILL
         }
         val textHeaderTitlePaint = Paint().apply {
-            color = Color.parseColor("#F8FAFC")
+            color = Color.parseColor("#FFFFFF")
             textSize = 46f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             isAntiAlias = true
         }
         val textHeaderSubPaint = Paint().apply {
-            color = Color.parseColor("#CBD5E1")
+            color = Color.parseColor("#D0D0CA")
             textSize = 26f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
             isAntiAlias = true
         }
         val gridLinePaint = Paint().apply {
-            color = Color.parseColor("#CBD5E1")
+            color = Color.parseColor("#E5E5E2")
             strokeWidth = 2f
             style = Paint.Style.STROKE
         }

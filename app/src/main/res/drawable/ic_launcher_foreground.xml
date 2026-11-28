@@ -4,29 +4,29 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Cool studio paper timetable folio sheet -->
+    <!-- Swiss archival timetable folio sheet -->
     <path
-        android:fillColor="#F8FAFC"
+        android:fillColor="#F7F7F5"
         android:pathData="M31,26h46c2.2,0 4,1.8 4,4v48c0,2.2 -1.8,4 -4,4H31c-2.2,0 -4,-1.8 -4,-4V30c0,-2.2 1.8,-4 4,-4z" />
 
-    <!-- Deep cobalt ledger header band -->
+    <!-- Charcoal ink header band -->
     <path
-        android:fillColor="#163560"
+        android:fillColor="#222220"
         android:pathData="M27,30v10h54V30c0,-2.2 -1.8,-4 -4,-4H31c-2.2,0 -4,1.8 -4,4z" />
 
-    <!-- Teal binding tabs -->
+    <!-- Signal vermilion binding tabs -->
     <path
-        android:fillColor="#0D9488"
+        android:fillColor="#D9381E"
         android:pathData="M37,20h4v10h-4z M52,20h4v10h-4z M67,20h4v10h-4z" />
 
     <!-- Time-blocked cells inside sheet -->
     <path
-        android:fillColor="#1E4E8C"
+        android:fillColor="#3B5B8C"
         android:pathData="M33,47h19v13H33z" />
     <path
-        android:fillColor="#0D9488"
+        android:fillColor="#D9381E"
         android:pathData="M56,47h19v9H56z" />
     <path
-        android:fillColor="#CBD5E1"
+        android:fillColor="#D0D0CA"
         android:pathData="M33,64h19v10H33z M56,60h19v14H56z" />
 </vector>

@@ -22,10 +22,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,23 +41,24 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Redo
-import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -63,11 +67,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -77,6 +81,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -89,11 +94,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -106,7 +115,6 @@ import com.example.ui.components.ClayPrimaryButton
 import com.example.ui.components.PaperOutlinedButton
 import com.example.ui.components.SkedLaunchIntro
 import com.example.ui.components.SkedLogoMark
-import com.example.ui.components.SkedTopBarBrand
 import com.example.ui.components.UpdateAvailableDialog
 import com.example.ui.components.UpdateDownloadDialog
 import com.example.ui.components.UpdateErrorDialog
@@ -115,10 +123,9 @@ import com.example.ui.dialogs.ClassEditDialog
 import com.example.ui.dialogs.ClassQuickActionsDialog
 import com.example.ui.dialogs.EguroLoginDialog
 import com.example.ui.dialogs.SettingsDialog
-import com.example.ui.screens.ClassPoolView
-import com.example.ui.screens.HomeScreen
-import com.example.ui.screens.MainScheduleContainer
-import com.example.ui.screens.ScreenshotReferenceView
+import com.example.ui.screens.DailyTimelineView
+import com.example.ui.screens.QueueAndSyncScreen
+import com.example.ui.screens.WeeklyGridView
 import com.example.ui.theme.ScheduleMakerTheme
 import com.example.ui.theme.ScheduleTheme
 import com.example.ui.viewmodel.ScheduleViewModel
@@ -207,10 +214,9 @@ fun getFileName(context: Context, uri: Uri): String {
 }
 
 enum class SkedTab(val label: String, val testTag: String) {
-    Home("Home", "nav_tab_home"),
-    Schedule("Schedule", "nav_tab_grid"),
-    Import("Import", "nav_tab_screenshot"),
-    Pool("Pool", "nav_tab_pool")
+    Today("Today", "nav_tab_today"),
+    Week("Week", "nav_tab_week"),
+    Queue("Queue", "nav_tab_pool")
 }
 
 data class ConflictData(
@@ -221,13 +227,13 @@ data class ConflictData(
     val overlapping: List<ClassBlock>
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ScheduleApp(
     themeMode: String = "system",
     showLaunchIntro: Boolean = false,
     showWhatsNewIfUpdated: Boolean = false,
-    initialTab: SkedTab = SkedTab.Home,
+    initialTab: SkedTab? = null,
     onThemeModeChange: (String) -> Unit = {},
     viewModel: ScheduleViewModel = viewModel()
 ) {
@@ -235,8 +241,6 @@ fun ScheduleApp(
     val planner = ScheduleTheme.colors
     val classes by viewModel.classBlocks.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
-    val canRedo by viewModel.canRedo.collectAsStateWithLifecycle()
     val updaterState by viewModel.updaterState.collectAsStateWithLifecycle()
     val eguroState by viewModel.eguroState.collectAsStateWithLifecycle()
 
@@ -244,9 +248,18 @@ fun ScheduleApp(
     val scope = rememberCoroutineScope()
 
     var introActive by rememberSaveable(showLaunchIntro) { mutableStateOf(showLaunchIntro) }
-    var activeTab by rememberSaveable { mutableStateOf(initialTab) }
+    var activeTab by rememberSaveable {
+        mutableStateOf(
+            initialTab ?: when (AppPreferences.getPreferredScheduleTab(context)) {
+                "week" -> SkedTab.Week
+                else -> SkedTab.Today
+            }
+        )
+    }
+    var weekIncludeSaturday by rememberSaveable { mutableStateOf(false) }
     var gridStyle by rememberSaveable { mutableStateOf("classic") }
-    var viewMode by rememberSaveable { mutableStateOf("timeline") }
+    var showQuickAddSheet by rememberSaveable { mutableStateOf(false) }
+    var queueSourceFocus by rememberSaveable { mutableStateOf<String?>(null) }
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var openImportSettings by rememberSaveable { mutableStateOf(false) }
     var showSettingsDialog by rememberSaveable { mutableStateOf(false) }
@@ -348,80 +361,72 @@ fun ScheduleApp(
         }
     }
 
+    val selectTab: (SkedTab) -> Unit = { target ->
+        activeTab = target
+        when (target) {
+            SkedTab.Today -> AppPreferences.setPreferredScheduleTab(context, "today")
+            SkedTab.Week -> AppPreferences.setPreferredScheduleTab(context, "week")
+            SkedTab.Queue -> Unit
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = planner.paperBackground,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(bottom = 84.dp)
+            )
+        },
         topBar = {
             TopAppBar(
                 title = {
-                    if (activeTab == SkedTab.Home) {
-                        SkedTopBarBrand(
-                            subtitle = settings.termName,
-                            onClick = { introActive = true }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SkedLogoMark(
+                            size = 24.dp,
+                            modifier = Modifier.padding(end = 10.dp)
                         )
-                    } else {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            SkedLogoMark(
-                                size = 24.dp,
-                                modifier = Modifier.padding(end = 10.dp)
+                        Column {
+                            Text(
+                                text = settings.schoolName,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = FontFamily.Serif,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = planner.inkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            Column {
-                                Text(
-                                    text = settings.schoolName,
-                                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif),
-                                    color = planner.inkPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = settings.termName,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = planner.inkSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            Text(
+                                text = settings.termName,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = planner.inkSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = {
-                            viewModel.undo()
-                            scope.launch {
-                                snackbarHostState.currentSnackbarData?.dismiss()
-                                snackbarHostState.showSnackbar("Action undone", duration = SnackbarDuration.Short)
-                            }
-                        },
-                        enabled = canUndo,
-                        modifier = Modifier.testTag("undo_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Undo,
-                            contentDescription = "Undo",
-                            tint = if (canUndo) planner.sagePrimary
-                            else planner.inkPrimary.copy(alpha = 0.35f)
-                        )
-                    }
-
-                    IconButton(
-                        onClick = {
-                            viewModel.redo()
-                            scope.launch {
-                                snackbarHostState.currentSnackbarData?.dismiss()
-                                snackbarHostState.showSnackbar("Action redone", duration = SnackbarDuration.Short)
-                            }
-                        },
-                        enabled = canRedo,
-                        modifier = Modifier.testTag("redo_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Redo,
-                            contentDescription = "Redo",
-                            tint = if (canRedo) planner.sagePrimary
-                            else planner.inkPrimary.copy(alpha = 0.35f)
-                        )
+                    if (activeTab == SkedTab.Week && !settings.showWeekends) {
+                        Surface(
+                            modifier = Modifier
+                                .padding(end = 4.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { weekIncludeSaturday = !weekIncludeSaturday }
+                                .testTag("week_days_toggle"),
+                            shape = RoundedCornerShape(8.dp),
+                            color = planner.surfaceVariant,
+                            border = BorderStroke(1.dp, planner.ruleStrong)
+                        ) {
+                            Text(
+                                text = if (weekIncludeSaturday) "Mon–Sat" else "Mon–Fri",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = planner.inkPrimary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                            )
+                        }
                     }
 
                     Box {
@@ -429,7 +434,11 @@ fun ScheduleApp(
                             onClick = { showExportMenu = true },
                             modifier = Modifier.testTag("export_dropdown_button")
                         ) {
-                            Icon(Icons.Filled.Download, contentDescription = "Export and view options")
+                            Icon(
+                                Icons.Filled.Download,
+                                contentDescription = "Export schedule",
+                                tint = planner.inkPrimary
+                            )
                         }
                         DropdownMenu(
                             expanded = showExportMenu,
@@ -488,7 +497,7 @@ fun ScheduleApp(
                                 leadingIcon = { Icon(Icons.Filled.PictureAsPdf, contentDescription = null) },
                                 modifier = Modifier.testTag("export_pdf_button")
                             )
-                            if (activeTab == SkedTab.Schedule && viewMode == "grid") {
+                            if (activeTab == SkedTab.Week) {
                                 HorizontalDivider()
                                 DropdownMenuItem(
                                     text = { Text(if (gridStyle == "classic") "Card Style: Neutral Paper" else "Card Style: Color Tinted") },
@@ -567,7 +576,11 @@ fun ScheduleApp(
                                 }
                             }
                         ) {
-                            Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                            Icon(
+                                Icons.Filled.Settings,
+                                contentDescription = "Settings",
+                                tint = planner.inkPrimary
+                            )
                         }
                     }
                 },
@@ -575,51 +588,9 @@ fun ScheduleApp(
                     containerColor = planner.paperSheet
                 )
             )
-        },
-        bottomBar = {
-            val poolCount = classes.count { !it.isScheduled }
-            Column(Modifier.background(planner.paperSheet).navigationBarsPadding()) {
-                HorizontalDivider(color = planner.ruleStrong)
-                Row(
-                    Modifier.fillMaxWidth().selectableGroup().testTag("bottom_nav_bar"),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    SkedTab.entries.forEach { tab ->
-                        val selected = activeTab == tab
-                        Column(
-                            Modifier.weight(1f).selectable(selected, role = Role.Tab, onClick = { activeTab = tab })
-                                .testTag(tab.testTag).padding(horizontal = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Spacer(Modifier.width(32.dp).height(3.dp)
-                                .background(if (selected) planner.sagePrimary else Color.Transparent))
-                            Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
-                                Text(
-                                    if (tab == SkedTab.Pool && poolCount > 0) "${tab.label} ($poolCount)" else tab.label,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif),
-                                    color = if (selected) planner.inkPrimary else planner.inkSecondary,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        floatingActionButton = {
-            if (activeTab == SkedTab.Schedule && activePlacementBlock == null) {
-                FloatingActionButton(
-                    onClick = { showAddDialog = true },
-                    containerColor = planner.sagePrimary,
-                    contentColor = planner.sageOnPrimary,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.testTag("add_class_fab")
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = "Add class")
-                }
-            }
         }
     ) { innerPadding ->
+        val poolCount = classes.count { !it.isScheduled }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -631,42 +602,11 @@ fun ScheduleApp(
                 label = "TabTransition"
             ) { targetTab ->
                 when (targetTab) {
-                    SkedTab.Home -> HomeScreen(
-                        classes = classes,
-                        settings = settings,
-                        onOpenScheduleGrid = {
-                            viewMode = "grid"
-                            activeTab = SkedTab.Schedule
-                        },
-                        onOpenDailyAgenda = {
-                            viewMode = "timeline"
-                            activeTab = SkedTab.Schedule
-                        },
-                        onOpenEguroSync = {
-                            viewModel.clearEguroError()
-                            showEguroDialog = true
-                        },
-                        onOpenImport = { activeTab = SkedTab.Import },
-                        onOpenPool = { activeTab = SkedTab.Pool },
-                        onAutoArrangePool = performAutoArrange,
-                        onAddClassClick = { showAddDialog = true },
-                        onClassClick = { block ->
-                            if (block.isScheduled) quickActionClassId = block.id
-                            else editingClassId = block.id
-                        },
-                        onReplayIntro = { introActive = true }
-                    )
-
-                    SkedTab.Schedule -> MainScheduleContainer(
+                    SkedTab.Today -> DailyTimelineView(
                         classes = classes,
                         settings = settings,
                         activePlacementBlock = activePlacementBlock,
-                        gridStyle = gridStyle,
-                        viewMode = viewMode,
-                        onViewModeChange = { viewMode = it },
                         onClassClick = { editingClassId = it.id },
-                        onGridClassClick = { quickActionClassId = it.id },
-                        onStartPlacement = { activePlacementBlockId = it.id },
                         onCancelPlacement = { activePlacementBlockId = null },
                         onPlaceBlock = { block, day, hour ->
                             val minute = block.startMinute
@@ -695,48 +635,56 @@ fun ScheduleApp(
                         },
                         onUnscheduleBlock = performUnscheduleWithUndo,
                         onAddClassClick = { showAddDialog = true },
-                        onChooseFromPoolClick = { activeTab = SkedTab.Pool }
+                        onChooseFromPoolClick = { selectTab(SkedTab.Queue) }
                     )
 
-                    SkedTab.Import -> ScreenshotReferenceView(
+                    SkedTab.Week -> WeeklyGridView(
+                        classes = classes,
                         settings = settings,
-                        viewModel = viewModel,
-                        onImportClick = { imagePickerLauncher.launch("image/*") },
-                        onClearClick = {
-                            viewModel.saveSettings(
-                                schoolName = settings.schoolName,
-                                termName = settings.termName,
-                                startHour = settings.startHour,
-                                endHour = settings.endHour,
-                                showWeekends = settings.showWeekends,
-                                screenshotUri = null
-                            )
-                            Toast.makeText(context, "Reference image cleared", Toast.LENGTH_SHORT).show()
-                        },
-                        onOpenSettingsClick = { openImportSettings = true; showSettingsDialog = true },
-                        onAiImportCompleted = { activeTab = SkedTab.Schedule },
-                        resolveFileName = { uri -> getFileName(context, uri) },
-                        onClassesSaved = { savedCount ->
-                            scope.launch {
-                                snackbarHostState.currentSnackbarData?.dismiss()
-                                snackbarHostState.showSnackbar(
-                                    message = "Saved $savedCount ${if (savedCount == 1) "class" else "classes"} to your schedule",
-                                    duration = SnackbarDuration.Short
-                                )
+                        activePlacementBlock = activePlacementBlock,
+                        gridStyle = gridStyle,
+                        includeSaturday = weekIncludeSaturday,
+                        enableTapToPeek = true,
+                        onClassClick = { editingClassId = it.id },
+                        onStartPlacement = { activePlacementBlockId = it.id },
+                        onCancelPlacement = { activePlacementBlockId = null },
+                        onPlaceBlock = { block, day, hour ->
+                            val minute = block.startMinute
+                            val candidate = block.copy(dayOfWeek = day, startHour = hour, startMinute = minute)
+                            val overlapping = candidate.getOverlappingClasses(classes)
+                            if (overlapping.isNotEmpty()) {
+                                conflictBlockId = block.id
+                                conflictDay = day
+                                conflictHour = hour
+                                conflictMinute = minute
+                            } else {
+                                viewModel.updateClassSchedule(block.id, day, hour, minute)
+                                activePlacementBlockId = null
+                                scope.launch {
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    val result = snackbarHostState.showSnackbar(
+                                        message = "Placed \"${block.name}\" on ${ScheduleLayoutHelper.dayFullName(day)} at ${ScheduleLayoutHelper.formatTime12h(hour, minute)}",
+                                        actionLabel = "Undo",
+                                        duration = SnackbarDuration.Short
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        viewModel.undo()
+                                    }
+                                }
                             }
                         },
-                        onConnectEguroClick = {
-                            viewModel.clearEguroError()
-                            showEguroDialog = true
-                        }
+                        onUnscheduleBlock = performUnscheduleWithUndo
                     )
 
-                    SkedTab.Pool -> ClassPoolView(
+                    SkedTab.Queue -> QueueAndSyncScreen(
                         classes = classes,
+                        settings = settings,
+                        viewModel = viewModel,
+                        initialExpandedSource = queueSourceFocus,
                         onClassClick = { editingClassId = it.id },
                         onScheduleClick = { block ->
                             activePlacementBlockId = block.id
-                            activeTab = SkedTab.Schedule
+                            selectTab(SkedTab.Today)
                         },
                         onDeleteClick = { block ->
                             viewModel.deleteClassBlockById(block.id)
@@ -752,23 +700,50 @@ fun ScheduleApp(
                                 }
                             }
                         },
-                        onAutoArrangeClick = performAutoArrange
+                        onAutoArrangeClick = performAutoArrange,
+                        onImportReferenceClick = { imagePickerLauncher.launch("image/*") },
+                        onClearReferenceClick = {
+                            viewModel.saveSettings(
+                                schoolName = settings.schoolName,
+                                termName = settings.termName,
+                                startHour = settings.startHour,
+                                endHour = settings.endHour,
+                                showWeekends = settings.showWeekends,
+                                screenshotUri = null
+                            )
+                            Toast.makeText(context, "Reference image cleared", Toast.LENGTH_SHORT).show()
+                        },
+                        onOpenSettingsClick = { openImportSettings = true; showSettingsDialog = true },
+                        onClassesSaved = { savedCount ->
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar(
+                                    message = "Saved $savedCount ${if (savedCount == 1) "class" else "classes"} to your schedule",
+                                    duration = SnackbarDuration.Short
+                                )
+                            }
+                        },
+                        onViewScheduleClick = { selectTab(SkedTab.Today) },
+                        onConnectEguroClick = {
+                            viewModel.clearEguroError()
+                            showEguroDialog = true
+                        }
                     )
                 }
             }
 
-            // Weekly Sheet Placement Instruction Banner (carries course name, duration, and reachable Cancel)
-            if (activePlacementBlock != null && (activeTab != SkedTab.Schedule || viewMode == "grid")) {
+            // Week Placement Instruction Banner
+            if (activePlacementBlock != null && activeTab != SkedTab.Today) {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(12.dp)
                         .align(Alignment.TopCenter)
                         .testTag("placement_banner"),
-                    colors = CardDefaults.cardColors(containerColor = planner.claySurface),
-                    border = BorderStroke(1.5.dp, planner.sagePrimary),
-                    shape = RoundedCornerShape(14.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                    colors = CardDefaults.cardColors(containerColor = planner.paperSheet),
+                    border = BorderStroke(1.5.dp, planner.terracotta),
+                    shape = RoundedCornerShape(12.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Row(
                         modifier = Modifier
@@ -814,6 +789,193 @@ fun ScheduleApp(
                             Text("Cancel", style = MaterialTheme.typography.labelLarge)
                         }
                     }
+                }
+            }
+
+            // Floating 3-Pill Dock + Separate Circular "+" Button
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    modifier = Modifier.testTag("bottom_nav_bar"),
+                    shape = RoundedCornerShape(28.dp),
+                    color = planner.paperSheet,
+                    border = BorderStroke(1.dp, planner.ruleStrong),
+                    shadowElevation = 0.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .padding(4.dp)
+                            .selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SkedTab.entries.forEach { tab ->
+                            val selected = activeTab == tab
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .selectable(
+                                        selected = selected,
+                                        role = Role.Tab,
+                                        onClick = {
+                                            queueSourceFocus = null
+                                            selectTab(tab)
+                                        }
+                                    )
+                                    .testTag(tab.testTag),
+                                shape = RoundedCornerShape(22.dp),
+                                color = if (selected) planner.inkPrimary else Color.Transparent
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text(
+                                        text = tab.label,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = if (selected) planner.paperSheet else planner.inkSecondary,
+                                        maxLines = 1
+                                    )
+                                    if (tab == SkedTab.Queue && poolCount > 0) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = planner.terracotta
+                                        ) {
+                                            Text(
+                                                text = poolCount.toString(),
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontFeatureSettings = "tnum"
+                                                ),
+                                                color = Color.White,
+                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .size(50.dp)
+                        .clip(CircleShape)
+                        .clickable { showQuickAddSheet = true }
+                        .testTag("quick_add_fab"),
+                    shape = CircleShape,
+                    color = planner.terracotta,
+                    contentColor = Color.White,
+                    shadowElevation = 0.dp
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = "Quick add or import",
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showQuickAddSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showQuickAddSheet = false },
+            sheetState = sheetState,
+            containerColor = planner.paperSheet,
+            contentColor = planner.inkPrimary
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 18.dp, bottom = 28.dp)
+                    .testTag("quick_add_sheet"),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "ADD TO SCHEDULE",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        letterSpacing = 1.0.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = planner.inkSecondary
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    maxItemsInEachRow = 2
+                ) {
+                    QuickAddActionTile(
+                        icon = Icons.Filled.Add,
+                        title = "New Class",
+                        subtitle = "Create manual slot",
+                        onClick = {
+                            showQuickAddSheet = false
+                            showAddDialog = true
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("quick_add_new_class")
+                    )
+                    QuickAddActionTile(
+                        icon = Icons.Filled.School,
+                        title = "CCC e-GURO",
+                        subtitle = "Sync portal classes",
+                        onClick = {
+                            showQuickAddSheet = false
+                            viewModel.clearEguroError()
+                            showEguroDialog = true
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("quick_add_eguro")
+                    )
+                    QuickAddActionTile(
+                        icon = Icons.Filled.DocumentScanner,
+                        title = "Scan / Paste",
+                        subtitle = "PDF, image, or text",
+                        onClick = {
+                            showQuickAddSheet = false
+                            queueSourceFocus = "extract"
+                            selectTab(SkedTab.Queue)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("quick_add_scan_paste")
+                    )
+                    QuickAddActionTile(
+                        icon = Icons.Outlined.PhotoLibrary,
+                        title = "Reference Img",
+                        subtitle = if (settings.referenceScreenshotUri != null) "View offline photo" else "Save local copy",
+                        onClick = {
+                            showQuickAddSheet = false
+                            if (settings.referenceScreenshotUri != null) {
+                                queueSourceFocus = "reference"
+                                selectTab(SkedTab.Queue)
+                            } else {
+                                imagePickerLauncher.launch("image/*")
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("quick_add_reference_img")
+                    )
                 }
             }
         }
@@ -1158,7 +1320,8 @@ fun ScheduleApp(
                     customSchedulePath = path,
                     onSuccess = { result ->
                         showEguroDialog = false
-                        activeTab = SkedTab.Import
+                        queueSourceFocus = "extract"
+                        activeTab = SkedTab.Queue
                         val subjects = result.classes.distinctBy { it.name.trim().lowercase() }.size
                         val meetings = result.classes.count { it.isScheduled }
                         val summary = if (subjects == 0) {
@@ -1185,5 +1348,62 @@ fun ScheduleApp(
     if (introActive) {
         SkedLaunchIntro(onFinished = { introActive = false })
     }
+    }
+}
+
+@Composable
+private fun QuickAddActionTile(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val planner = ScheduleTheme.colors
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = planner.paperBackground,
+        border = BorderStroke(1.dp, planner.ruleStrong),
+        shadowElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = planner.paperSheet,
+                border = BorderStroke(1.dp, planner.ruleFine)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = planner.inkPrimary,
+                    modifier = Modifier
+                        .padding(8.dp)
+                        .size(18.dp)
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = planner.inkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = planner.inkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }

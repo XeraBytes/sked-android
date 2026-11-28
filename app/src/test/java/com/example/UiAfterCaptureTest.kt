@@ -19,11 +19,11 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.database.ScheduleDatabase
 import com.example.data.model.ClassBlock
 import com.example.data.model.ScheduleSettings
+import com.example.data.prefs.AppPreferences
 import com.example.ui.components.SkedLaunchIntro
 import com.example.ui.components.UpdateAvailableDialog
 import com.example.ui.components.WhatsNewDialog
 import com.example.ui.screens.ClassPoolView
-import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.MainScheduleContainer
 import com.example.ui.screens.ScreenshotReferenceView
 import com.example.ui.theme.ScheduleMakerTheme
@@ -66,7 +66,7 @@ class UiAfterCaptureTest {
             startHour = 9,
             startMinute = 0,
             durationMinutes = 90,
-            colorHex = "#1E4E8C"
+            colorHex = "#3B5B8C"
         ),
         ClassBlock(
             id = 2,
@@ -77,7 +77,18 @@ class UiAfterCaptureTest {
             startHour = 9,
             startMinute = 30,
             durationMinutes = 60,
-            colorHex = "#0E7C7B"
+            colorHex = "#3F6E52"
+        ),
+        ClassBlock(
+            id = 5,
+            name = "Digital Logic Lab",
+            professor = "Engr. L. Santos",
+            room = "ECE Lab B",
+            dayOfWeek = 1,
+            startHour = 13,
+            startMinute = 0,
+            durationMinutes = 90,
+            colorHex = "#A64B38"
         ),
         ClassBlock(
             id = 3,
@@ -88,7 +99,7 @@ class UiAfterCaptureTest {
             startHour = 11,
             startMinute = 0,
             durationMinutes = 60,
-            colorHex = "#38598B"
+            colorHex = "#9E7124"
         ),
         ClassBlock(
             id = 4,
@@ -99,24 +110,28 @@ class UiAfterCaptureTest {
             startHour = 9,
             startMinute = 0,
             durationMinutes = 90,
-            colorHex = "#5D5179"
+            colorHex = "#6B4673"
         )
     )
 
     @Test
     fun captureAfter_schedule_grid_light() {
-        showLightGrid()
-        composeTestRule.onRoot().captureRoboImage("src/test/screenshots/after/schedule_grid_light.png")
-        composeTestRule.onNodeWithContentDescription("Next days").performClick()
+        showLightGrid(enableTapToPeek = true)
+        composeTestRule.onNodeWithContentDescription("Monday").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Friday").assertIsDisplayed()
         composeTestRule.onNodeWithTag("class_card_3").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Next days").performClick()
-        composeTestRule.onNodeWithContentDescription("Saturday").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("week_live_time_line").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("class_card_1").performClick()
+        composeTestRule.onNodeWithTag("week_peek_card").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("peek_edit_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("peek_queue_button").assertIsDisplayed()
+        composeTestRule.onRoot().captureRoboImage("src/test/screenshots/after/schedule_grid_light.png")
     }
 
     @Test
     @Config(qualifiers = "w1000dp-h720dp-mdpi")
     fun captureAfter_grid_tablet() {
-        showLightGrid()
+        showLightGrid(includeSaturday = true, enableTapToPeek = true)
         composeTestRule.onNodeWithContentDescription("Monday").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Saturday").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Next days").assertDoesNotExist()
@@ -147,7 +162,6 @@ class UiAfterCaptureTest {
                 }
             }
         }
-        repeat(6) { composeTestRule.onNodeWithContentDescription("Next days").performClick() }
         composeTestRule.onNodeWithTag("grid_slot_7_8").assertIsDisplayed().performClick()
         composeTestRule.runOnIdle { org.junit.Assert.assertEquals(7, placedDay) }
     }
@@ -186,7 +200,10 @@ class UiAfterCaptureTest {
         composeTestRule.onNodeWithTag("settings_dialog").captureRoboImage("src/test/screenshots/after/settings_tablet.png")
     }
 
-    private fun showLightGrid() {
+    private fun showLightGrid(
+        includeSaturday: Boolean = false,
+        enableTapToPeek: Boolean = false
+    ) {
         composeTestRule.setContent {
             ScheduleMakerTheme(darkTheme = false) {
                 MainScheduleContainer(
@@ -201,7 +218,11 @@ class UiAfterCaptureTest {
                     onCancelPlacement = {},
                     onPlaceBlock = { _, _, _ -> },
                     onUnscheduleBlock = {},
-                    onAddClassClick = {}
+                    onAddClassClick = {},
+                    includeSaturday = includeSaturday,
+                    enableTapToPeek = enableTapToPeek,
+                    currentTimeMinutesOverride = 9 * 60 + 15,
+                    todayDayOverride = 1
                 )
             }
         }
@@ -223,7 +244,10 @@ class UiAfterCaptureTest {
                     onCancelPlacement = {},
                     onPlaceBlock = { _, _, _ -> },
                     onUnscheduleBlock = {},
-                    onAddClassClick = {}
+                    onAddClassClick = {},
+                    enableTapToPeek = true,
+                    currentTimeMinutesOverride = 9 * 60 + 15,
+                    todayDayOverride = 1
                 )
             }
         }
@@ -246,11 +270,47 @@ class UiAfterCaptureTest {
                     onCancelPlacement = {},
                     onPlaceBlock = { _, _, _ -> },
                     onUnscheduleBlock = {},
-                    onAddClassClick = {}
+                    onAddClassClick = {},
+                    currentTimeMinutesOverride = 9 * 60 + 15,
+                    todayDayOverride = 1
                 )
             }
         }
+        composeTestRule.onNodeWithTag("today_status_strip").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("live_time_rule").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("overlap_tag_1", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Overlaps 09:30").assertIsDisplayed()
+        composeTestRule.onNodeWithText("2h 30m free").assertIsDisplayed()
         composeTestRule.onRoot().captureRoboImage("src/test/screenshots/after/schedule_timeline_light.png")
+    }
+
+    @Test
+    fun captureAfter_schedule_timeline_dark() {
+        composeTestRule.setContent {
+            ScheduleMakerTheme(darkTheme = true) {
+                MainScheduleContainer(
+                    classes = sampleClasses,
+                    settings = sampleSettings,
+                    activePlacementBlock = null,
+                    gridStyle = "classic",
+                    viewMode = "timeline",
+                    onViewModeChange = {},
+                    onClassClick = {},
+                    onStartPlacement = {},
+                    onCancelPlacement = {},
+                    onPlaceBlock = { _, _, _ -> },
+                    onUnscheduleBlock = {},
+                    onAddClassClick = {},
+                    currentTimeMinutesOverride = 9 * 60 + 15,
+                    todayDayOverride = 1
+                )
+            }
+        }
+        composeTestRule.onNodeWithTag("today_status_strip").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("live_time_rule").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("overlap_tag_1", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Overlaps 09:30").assertIsDisplayed()
+        composeTestRule.onRoot().captureRoboImage("src/test/screenshots/after/schedule_timeline_dark.png")
     }
 
     @Test
@@ -368,31 +428,6 @@ class UiAfterCaptureTest {
     }
 
     @Test
-    fun captureAfter_home_light() {
-        composeTestRule.setContent {
-            ScheduleMakerTheme(darkTheme = false) {
-                HomeScreen(
-                    classes = sampleClasses,
-                    settings = sampleSettings,
-                    onOpenScheduleGrid = {},
-                    onOpenDailyAgenda = {},
-                    onOpenEguroSync = {},
-                    onOpenImport = {},
-                    onOpenPool = {},
-                    onAutoArrangePool = {},
-                    onAddClassClick = {},
-                    onClassClick = {},
-                    onReplayIntro = {}
-                )
-            }
-        }
-        composeTestRule.onNodeWithTag("home_hero_card").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("home_open_weekly_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("home_open_eguro_button").assertIsDisplayed()
-        composeTestRule.onRoot().captureRoboImage("src/test/screenshots/after/home_light.png")
-    }
-
-    @Test
     fun captureAfter_intro_light() {
         var dismissed = false
         composeTestRule.mainClock.autoAdvance = false
@@ -412,25 +447,41 @@ class UiAfterCaptureTest {
     }
 
     @Test
-    fun homeAndIntro_navigatesToWeeklyGridAndReplaysIntro() {
+    fun floatingDock_switchesTodayWeekQueue_andOpensQuickAddSheet() {
         ScheduleDatabase.resetForTest()
         val app = ApplicationProvider.getApplicationContext<Application>()
+        AppPreferences.setPreferredScheduleTab(app, "today")
         val vm = ScheduleViewModel(app)
         try {
             composeTestRule.setContent {
-                ScheduleMakerTheme {
-                    ScheduleApp(showLaunchIntro = false, initialTab = SkedTab.Home, viewModel = vm)
+                ScheduleMakerTheme(darkTheme = false) {
+                    ScheduleApp(showLaunchIntro = false, showWhatsNewIfUpdated = false, viewModel = vm)
                 }
             }
-            composeTestRule.onNodeWithTag("home_screen").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("home_open_weekly_button").performClick()
-            composeTestRule.onNodeWithTag("weekly_grid_view").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("daily_timeline_view").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("bottom_nav_bar").assertIsDisplayed()
+            composeTestRule.onRoot().captureRoboImage("src/test/screenshots/after/dock_today_light.png")
 
-            composeTestRule.onNodeWithTag("nav_tab_home").performClick()
-            composeTestRule.onNodeWithTag("home_logo_replay_button").performClick()
-            composeTestRule.onNodeWithTag("sked_launch_intro").assertIsDisplayed()
-            composeTestRule.onNodeWithTag("sked_launch_intro").performClick()
-            composeTestRule.onNodeWithTag("home_screen").assertIsDisplayed()
+            // Switch to Week -> remembers preference & shows Mon-Fri / Mon-Sat toggle
+            composeTestRule.onNodeWithTag("nav_tab_week").performClick()
+            composeTestRule.onNodeWithTag("weekly_grid_view").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("week_days_toggle").assertIsDisplayed().performClick()
+            composeTestRule.onNodeWithContentDescription("Saturday").assertIsDisplayed()
+            assertTrue(AppPreferences.getPreferredScheduleTab(app) == "week")
+
+            // Switch to Queue -> shows Unscheduled Queue + Sources
+            composeTestRule.onNodeWithTag("nav_tab_pool").performClick()
+            composeTestRule.onNodeWithTag("class_pool_view").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("queue_sources_section").assertIsDisplayed()
+            composeTestRule.onRoot().captureRoboImage("src/test/screenshots/after/queue_sync_light.png")
+
+            // Open circular "+" Quick Add sheet
+            composeTestRule.onNodeWithTag("quick_add_fab").performClick()
+            composeTestRule.onNodeWithTag("quick_add_sheet").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("quick_add_new_class").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("quick_add_eguro").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("quick_add_scan_paste").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("quick_add_reference_img").assertIsDisplayed()
         } finally {
             vm.viewModelScope.cancel()
             ScheduleDatabase.resetForTest()

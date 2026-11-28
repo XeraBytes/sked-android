@@ -538,11 +538,11 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
 
         if (cachedNotes.isNotEmpty()) return cachedNotes
         return listOf(
-            "Home tab with live Next Class spotlight and quick workspace shortcuts",
-            "Animated Sked folio launch intro and header brand emblem",
-            "CCC e-GURO My Class parser supporting all subjects, T vs Th, Saturday & TBA",
-            "Editorial paper Settings layout and responsive Weekly Sheet navigation",
-            "In-app updater What's New dialog with Don't show again & GitHub fallback"
+            "Floating Today, Week & Queue dock with quick + action sheet",
+            "Day-scrubber Today timeline with live time rule, free gaps & overlap tags",
+            "Full Mon–Fri / Mon–Sat Week matrix with Tap-to-Peek details card",
+            "Unified Queue & Sync workspace for pool placement and CCC e-GURO",
+            "Swiss Studio light & dark palette with muted architectural pigments"
         )
     }
 
@@ -836,7 +836,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                 startHour = 9,
                 startMinute = 0,
                 durationMinutes = 90,
-                colorHex = "#2E5A4F"
+                colorHex = "#3F6E52"
             ),
             ClassBlock(
                 name = "Operating Systems",
@@ -846,7 +846,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                 startHour = 13,
                 startMinute = 0,
                 durationMinutes = 90,
-                colorHex = "#38598B"
+                colorHex = "#3B5B8C"
             ),
             ClassBlock(
                 name = "Organic Chemistry II",
@@ -856,7 +856,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                 startHour = 10,
                 startMinute = 0,
                 durationMinutes = 90,
-                colorHex = "#B85D3B"
+                colorHex = "#A64B38"
             ),
             ClassBlock(
                 name = "Technical Writing",
@@ -866,7 +866,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                 startHour = 14,
                 startMinute = 30,
                 durationMinutes = 75,
-                colorHex = "#9A6B2F"
+                colorHex = "#9E7124"
             ),
             ClassBlock(
                 name = "Linear Algebra",
@@ -876,7 +876,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                 startHour = 9,
                 startMinute = 0,
                 durationMinutes = 90,
-                colorHex = "#2E5A4F"
+                colorHex = "#3F6E52"
             ),
             ClassBlock(
                 name = "Digital Logic Lab",
@@ -886,7 +886,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                 startHour = 14,
                 startMinute = 0,
                 durationMinutes = 120,
-                colorHex = "#744253"
+                colorHex = "#6B4673"
             ),
             ClassBlock(
                 name = "Organic Chemistry II",
@@ -896,7 +896,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                 startHour = 10,
                 startMinute = 0,
                 durationMinutes = 90,
-                colorHex = "#B85D3B"
+                colorHex = "#A64B38"
             ),
             ClassBlock(
                 name = "Operating Systems",
@@ -906,7 +906,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                 startHour = 13,
                 startMinute = 0,
                 durationMinutes = 90,
-                colorHex = "#38598B"
+                colorHex = "#3B5B8C"
             ),
             ClassBlock(
                 name = "Design Studio Seminar",
@@ -916,7 +916,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                 startHour = 10,
                 startMinute = 0,
                 durationMinutes = 120,
-                colorHex = "#4A6B5D"
+                colorHex = "#2E6B6E"
             ),
             ClassBlock(
                 name = "Compiler Construction",
@@ -926,7 +926,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                 startHour = 9,
                 startMinute = 0,
                 durationMinutes = 90,
-                colorHex = "#5D5179"
+                colorHex = "#6B4673"
             ),
             ClassBlock(
                 name = "Engineering Ethics",
@@ -936,7 +936,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
                 startHour = 15,
                 startMinute = 0,
                 durationMinutes = 60,
-                colorHex = "#2F6F7E"
+                colorHex = "#2E6B6E"
             )
         )
 

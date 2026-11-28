@@ -1001,15 +1001,16 @@ fun SettingsDialog(
                     ) {
                         if (returnToIndex) {
                             IconButton(onClick = { selected = null }) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Settings index")
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Settings index", tint = planner.inkPrimary)
                             }
                         }
                         Text(
                             if (returnToIndex) section!!.title else "Settings",
                             Modifier.weight(1f),
-                            style = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Serif)
+                            style = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Serif),
+                            color = planner.inkPrimary
                         )
-                        IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Close settings") }
+                        IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Close settings", tint = planner.inkPrimary) }
                     }
                     HorizontalDivider(color = planner.ruleStrong)
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {

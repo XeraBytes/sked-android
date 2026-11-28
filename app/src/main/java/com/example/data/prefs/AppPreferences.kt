@@ -21,6 +21,7 @@ object AppPreferences {
     private const val KEY_SKIPPED_VERSION = "skipped_update_version"
     private const val KEY_WHATS_NEW_SEEN_VERSION_CODE = "whats_new_seen_version_code"
     private const val KEY_WHATS_NEW_DONT_SHOW_AGAIN = "whats_new_dont_show_again"
+    private const val KEY_PREFERRED_SCHEDULE_TAB = "preferred_schedule_tab"
     private const val KEY_EGURO_USERNAME = "eguro_username"
     private const val KEY_EGURO_SCHEDULE_PATH = "eguro_schedule_path"
     private const val KEY_EGURO_LAST_SYNC_MS = "eguro_last_sync_ms"
@@ -139,6 +140,14 @@ object AppPreferences {
 
     fun setWhatsNewDontShowAgain(context: Context, suppressed: Boolean) {
         prefs(context).edit().putBoolean(KEY_WHATS_NEW_DONT_SHOW_AGAIN, suppressed).apply()
+    }
+
+    fun getPreferredScheduleTab(context: Context): String =
+        prefs(context).getString(KEY_PREFERRED_SCHEDULE_TAB, "today") ?: "today"
+
+    fun setPreferredScheduleTab(context: Context, mode: String) {
+        val clean = if (mode == "week") "week" else "today"
+        prefs(context).edit().putString(KEY_PREFERRED_SCHEDULE_TAB, clean).apply()
     }
 
     fun getEguroUsername(context: Context): String =

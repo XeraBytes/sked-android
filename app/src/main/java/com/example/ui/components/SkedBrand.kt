@@ -56,12 +56,12 @@ import com.example.ui.theme.ScheduleTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val BrandSpruce = Color(0xFF163560)
-private val BrandPine = Color(0xFF1E4E8C)
-private val BrandTerracotta = Color(0xFF0D9488)
-private val BrandPrussian = Color(0xFF4338CA)
-private val BrandPaper = Color(0xFFF8FAFC)
-private val BrandRule = Color(0xFFCBD5E1)
+private val BrandSpruce = Color(0xFF222220)
+private val BrandPine = Color(0xFF3B5B8C)
+private val BrandTerracotta = Color(0xFFD9381E)
+private val BrandPrussian = Color(0xFF3F6E52)
+private val BrandPaper = Color(0xFFF7F7F5)
+private val BrandRule = Color(0xFFD0D0CA)
 
 /**
  * Geometric Sked folio emblem matching the adaptive launcher icon,

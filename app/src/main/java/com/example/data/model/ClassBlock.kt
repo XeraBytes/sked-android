@@ -13,7 +13,7 @@ data class ClassBlock(
     val startHour: Int = 9,
     val startMinute: Int = 0,
     val durationMinutes: Int = 60,
-    val colorHex: String = "#4F46E5" // Default Indigo
+    val colorHex: String = "#3B5B8C" // Blueprint Cobalt default
 ) {
     val isScheduled: Boolean get() = dayOfWeek > 0
 }

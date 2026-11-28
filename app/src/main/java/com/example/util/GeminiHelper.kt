@@ -108,7 +108,7 @@ Rules:
 2. dayOfWeek: 1 = Monday, 2 = Tuesday, 3 = Wednesday, 4 = Thursday, 5 = Friday, 6 = Saturday, 7 = Sunday, or 0 if unscheduled.
 3. startHour: 0..23 (24-hour clock). startMinute: 0..59.
 4. durationMinutes: integer minutes (default 60 if duration is unknown).
-5. colorHex: distinct studio hex colors from '#1E4E8C', '#0E7C7B', '#4338CA', '#047857', '#0369A1', '#7C3AED', '#B45309', '#BE185D', '#334155'. Use the same color for repeated meetings of the same course.
+5. colorHex: distinct architectural hex colors from '#3B5B8C', '#3F6E52', '#A64B38', '#9E7124', '#6B4673', '#2E6B6E', '#8C4A5E', '#4B5259'. Use the same color for repeated meetings of the same course.
 6. Output ONLY a raw JSON array of objects, with no markdown code fences or prose.
 7. On CCC e-GURO "My Class" pages, each Class Ref identifies one enrolled subject. Use the subject title between the course code and UNITS as its name. Read each (day|start-end|room) under SCHEDULES as a separate meeting of that subject. T is Tuesday, Th is Thursday and S is Saturday. Ignore fiscal year, semester, navigation, quiz/activity counts and Open Class buttons.
 
@@ -122,7 +122,7 @@ Example:
     "startHour": 10,
     "startMinute": 30,
     "durationMinutes": 90,
-    "colorHex": "#1E4E8C"
+    "colorHex": "#3B5B8C"
   }
 ]
 """

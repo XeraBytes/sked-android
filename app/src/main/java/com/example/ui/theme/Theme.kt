@@ -2,6 +2,7 @@ package com.example.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -20,6 +21,7 @@ data class SchedulePlannerColors(
     val isDark: Boolean,
     val paperBackground: Color,
     val paperSheet: Color,
+    val surfaceVariant: Color,
     val inkPrimary: Color,
     val inkSecondary: Color,
     val ruleFine: Color,
@@ -42,6 +44,7 @@ private val LightPlannerColors = SchedulePlannerColors(
     isDark = false,
     paperBackground = PaperBackground,
     paperSheet = PaperSurface,
+    surfaceVariant = PaperSurfaceVariant,
     inkPrimary = PaperOnSurface,
     inkSecondary = PaperOnSurfaceVariant,
     ruleFine = PaperOutlineVariant,
@@ -64,6 +67,7 @@ private val DarkPlannerColors = SchedulePlannerColors(
     isDark = true,
     paperBackground = DeskBackground,
     paperSheet = DeskSurface,
+    surfaceVariant = DeskSurfaceVariant,
     inkPrimary = DeskOnSurface,
     inkSecondary = DeskOnSurfaceVariant,
     ruleFine = DeskOutlineVariant,
@@ -163,7 +167,10 @@ fun ScheduleMakerTheme(
 
     val plannerColors = if (darkTheme) DarkPlannerColors else LightPlannerColors
 
-    CompositionLocalProvider(LocalScheduleColors provides plannerColors) {
+    CompositionLocalProvider(
+        LocalScheduleColors provides plannerColors,
+        LocalContentColor provides plannerColors.inkPrimary
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,
