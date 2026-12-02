@@ -11,6 +11,11 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performScrollTo
 import com.example.ui.dialogs.ClassEditDialog
 import com.example.ui.dialogs.SettingsDialog
 import androidx.compose.ui.test.onRoot
@@ -508,9 +513,11 @@ class UiAfterCaptureTest {
         }
         composeTestRule.onNodeWithTag("class_edit_dialog").assertIsDisplayed()
         composeTestRule.onNodeWithTag("input_subject_name").performTextReplacement("Calculus II")
-        composeTestRule.onNodeWithText("Assign Time").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Save to Queue").assertIsDisplayed()
-        composeTestRule.onNodeWithText("9:00 AM – 10:00 AM").assertIsDisplayed()
+        composeTestRule.onNodeWithText("On Timetable").assertIsDisplayed()
+        composeTestRule.onNodeWithText("In Queue").assertIsDisplayed()
+        composeTestRule.onNodeWithText("9:00 AM → 10:00 AM").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("chip_add_room").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("chip_add_professor").assertIsDisplayed()
         composeTestRule.onRoot().captureRoboImage("src/test/screenshots/after/add_course_light.png")
 
         composeTestRule.onNodeWithTag("save_class_button").performClick()
@@ -518,5 +525,173 @@ class UiAfterCaptureTest {
             assertTrue(savedName == "Calculus II")
             assertTrue(savedDay == 1)
         }
+    }
+
+    @Test
+    fun addCourse_emptyName_showsErrorAndClearsOnInput() {
+        var saveCount = 0
+        composeTestRule.setContent {
+            ScheduleMakerTheme(darkTheme = false) {
+                ClassEditDialog(
+                    classBlock = null,
+                    settings = sampleSettings,
+                    onDismiss = {},
+                    onSave = { _, _, _, _, _, _, _, _ -> saveCount++ }
+                )
+            }
+        }
+        composeTestRule.onNodeWithTag("save_class_button").performClick()
+        composeTestRule.onNodeWithText("Course name is required").assertIsDisplayed()
+        composeTestRule.runOnIdle { assertTrue(saveCount == 0) }
+
+        composeTestRule.onNodeWithTag("input_subject_name").performTextReplacement("Physics 101")
+        composeTestRule.onNodeWithText("Course name is required").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("save_class_button").performClick()
+        composeTestRule.runOnIdle { assertTrue(saveCount == 1) }
+    }
+
+    @Test
+    fun addCourse_saveToQueue_hidesDayAndTime_savesZeroDay() {
+        var savedDay = -1
+        composeTestRule.setContent {
+            ScheduleMakerTheme(darkTheme = false) {
+                ClassEditDialog(
+                    classBlock = null,
+                    settings = sampleSettings,
+                    onDismiss = {},
+                    onSave = { _, _, _, day, _, _, _, _ -> savedDay = day }
+                )
+            }
+        }
+        composeTestRule.onNodeWithTag("input_subject_name").performTextReplacement("Algorithms")
+        composeTestRule.onNodeWithText("In Queue").performClick()
+
+        composeTestRule.onNodeWithTag("time_picker_row").assertDoesNotExist()
+        composeTestRule.onNodeWithText(
+            "Saved to Queue with no fixed day or time yet. Place it manually later or use Auto-Place."
+        ).assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("save_class_button").performClick()
+        composeTestRule.runOnIdle { assertTrue(savedDay == 0) }
+    }
+
+    @Test
+    fun addCourse_12HourConversion_andMinuteCycle_worksCorrectly() {
+        var savedHour = -1
+        var savedMinute = -1
+        composeTestRule.setContent {
+            ScheduleMakerTheme(darkTheme = false) {
+                ClassEditDialog(
+                    classBlock = null,
+                    settings = sampleSettings,
+                    onDismiss = {},
+                    onSave = { _, _, _, _, hour, minute, _, _ ->
+                        savedHour = hour
+                        savedMinute = minute
+                    }
+                )
+            }
+        }
+        composeTestRule.onNodeWithTag("input_subject_name").performTextReplacement("Data Structures")
+        composeTestRule.onNodeWithTag("time_picker_row").performClick()
+
+        // 9 AM -> 12 AM (00:00)
+        repeat(3) { composeTestRule.onNodeWithContentDescription("Increase hour").performClick() }
+        composeTestRule.onNodeWithText("12:00 AM → 1:00 AM").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("save_class_button").performClick()
+        composeTestRule.runOnIdle {
+            assertTrue(savedHour == 0)
+            assertTrue(savedMinute == 0)
+        }
+
+        // Switch to PM (12 PM = 12), step to 3 PM (= 15), tap "00" -> :15
+        composeTestRule.onNodeWithText("PM").performClick()
+        composeTestRule.onNodeWithText("12:00 PM → 1:00 PM").assertIsDisplayed()
+        repeat(3) { composeTestRule.onNodeWithContentDescription("Increase hour").performClick() }
+        composeTestRule.onNodeWithText("00").performClick()
+        composeTestRule.onNodeWithText("3:15 PM → 4:15 PM").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("save_class_button").performClick()
+        composeTestRule.runOnIdle {
+            assertTrue(savedHour == 15)
+            assertTrue(savedMinute == 15)
+        }
+    }
+
+    @Test
+    fun addCourse_multiDaySelection_callsOnSaveMultiDay() {
+        var savedDays: List<Int> = emptyList()
+        composeTestRule.setContent {
+            ScheduleMakerTheme(darkTheme = false) {
+                ClassEditDialog(
+                    classBlock = null,
+                    settings = sampleSettings,
+                    onDismiss = {},
+                    onSave = { _, _, _, _, _, _, _, _ -> },
+                    onSaveMultiDay = { _, _, _, days, _, _, _, _ -> savedDays = days }
+                )
+            }
+        }
+        composeTestRule.onNodeWithTag("input_subject_name").performTextReplacement("Discrete Math")
+        composeTestRule.onNodeWithText("Wed").performClick()
+        composeTestRule.onNodeWithText("Fri").performClick()
+        composeTestRule.onNodeWithText("Add 3 Slots").assertIsDisplayed().performClick()
+        composeTestRule.runOnIdle {
+            assertTrue(savedDays == listOf(1, 3, 5))
+        }
+    }
+
+    @Test
+    fun addCourse_customDurationBounds_enforces15To480() {
+        var savedDuration = -1
+        composeTestRule.setContent {
+            ScheduleMakerTheme(darkTheme = false) {
+                ClassEditDialog(
+                    classBlock = null,
+                    settings = sampleSettings,
+                    onDismiss = {},
+                    onSave = { _, _, _, _, _, _, duration, _ -> savedDuration = duration }
+                )
+            }
+        }
+        composeTestRule.onNodeWithTag("input_subject_name").performTextReplacement("Lab Seminar")
+        composeTestRule.onNodeWithTag("duration_custom_chip").performScrollTo().performClick()
+
+        val customInput = composeTestRule.onNodeWithTag("input_custom_duration")
+        customInput.performScrollTo().performTextReplacement("10")
+        composeTestRule.onNodeWithText("Enter between 15 and 480 minutes").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("save_class_button").assertIsNotEnabled()
+
+        customInput.performTextReplacement("500")
+        composeTestRule.onNodeWithText("Enter between 15 and 480 minutes").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("save_class_button").assertIsNotEnabled()
+
+        customInput.performTextReplacement("95")
+        composeTestRule.onNodeWithText("Enter between 15 and 480 minutes").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("save_class_button").assertIsEnabled().performClick()
+        composeTestRule.runOnIdle { assertTrue(savedDuration == 95) }
+    }
+
+    @Test
+    fun captureAfter_add_course_dark_andEditDeleteFlow() {
+        var deleted = false
+        composeTestRule.setContent {
+            ScheduleMakerTheme(darkTheme = true) {
+                ClassEditDialog(
+                    classBlock = sampleClasses.first(),
+                    settings = sampleSettings,
+                    onDismiss = {},
+                    onSave = { _, _, _, _, _, _, _, _ -> },
+                    onDelete = { deleted = true }
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("EDIT COURSE").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Delete").assertIsDisplayed()
+        composeTestRule.onRoot().captureRoboImage("src/test/screenshots/after/add_course_dark.png")
+
+        composeTestRule.onNodeWithText("Delete").performClick()
+        composeTestRule.onNodeWithText("Delete Class").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Delete").onLast().performClick()
+        composeTestRule.runOnIdle { assertTrue(deleted) }
     }
 }

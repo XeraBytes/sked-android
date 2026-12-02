@@ -1011,6 +1011,14 @@ fun ScheduleApp(
                 viewModel.addClassBlock(name, prof, room, day, hour, min, duration, color)
                 showAddDialog = false
                 Toast.makeText(context, "Course added", Toast.LENGTH_SHORT).show()
+            },
+            onSaveMultiDay = { name, prof, room, days, hour, min, duration, color ->
+                days.forEach { d ->
+                    viewModel.addClassBlock(name, prof, room, d, hour, min, duration, color)
+                }
+                showAddDialog = false
+                val msg = if (days.size > 1) "${days.size} course slots added" else "Course added"
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
             }
         )
     }

@@ -50,8 +50,8 @@ android {
     applicationId = "com.xerabytes.sked"
     minSdk = 24
     targetSdk = 36
-    versionCode = 5
-    versionName = "1.3.1"
+    versionCode = 6
+    versionName = "1.3.2"
 
     buildConfigField("boolean", "UPDATER_AVAILABLE", "true")
     buildConfigField("String", "GITHUB_OWNER", githubOwner.asBuildConfigString())
