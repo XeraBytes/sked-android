@@ -71,12 +71,14 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -525,16 +527,32 @@ fun ClassEditDialog(
     onSave: (String, String, String, Int, Int, Int, Int, String) -> Unit,
     onDelete: (() -> Unit)? = null
 ) {
+    val planner = ScheduleTheme.colors
     var name by remember { mutableStateOf(classBlock?.name ?: "") }
     var nameError by remember { mutableStateOf(false) }
     var professor by remember { mutableStateOf(classBlock?.professor ?: "") }
     var room by remember { mutableStateOf(classBlock?.room ?: "") }
-    var dayOfWeek by remember { mutableStateOf(classBlock?.dayOfWeek ?: 0) }
 
-    // Buffered numeric text fields prevent cursor snap-back when deleting digits
-    var startHourText by remember { mutableStateOf((classBlock?.startHour ?: 9).toString()) }
-    var startMinuteText by remember { mutableStateOf((classBlock?.startMinute ?: 0).toString()) }
-    var durationText by remember { mutableStateOf((classBlock?.durationMinutes ?: 60).toString()) }
+    val initialDay = classBlock?.dayOfWeek ?: 1
+    var isQueued by remember { mutableStateOf(initialDay == 0) }
+    var scheduledDay by remember { mutableStateOf(if (initialDay > 0) initialDay else 1) }
+
+    val initialHour24 = (classBlock?.startHour ?: 9).coerceIn(0, 23)
+    var isPm by remember { mutableStateOf(initialHour24 >= 12) }
+    var hour12 by remember {
+        mutableStateOf(
+            when (val h = initialHour24 % 12) {
+                0 -> 12
+                else -> h
+            }
+        )
+    }
+    var minute by remember { mutableStateOf((classBlock?.startMinute ?: 0).coerceIn(0, 59)) }
+
+    val durationPresets = listOf(45, 60, 75, 90, 120, 180)
+    val initialDuration = (classBlock?.durationMinutes ?: 60).coerceIn(15, 480)
+    var useCustomDuration by remember { mutableStateOf(initialDuration !in durationPresets) }
+    var durationText by remember { mutableStateOf(initialDuration.toString()) }
 
     var colorHex by remember {
         mutableStateOf(
@@ -546,13 +564,34 @@ fun ClassEditDialog(
     }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    val parsedHour = startHourText.toIntOrNull()
-    val parsedMinute = startMinuteText.toIntOrNull()
     val parsedDuration = durationText.toIntOrNull()
-
-    val hourValid = parsedHour != null && parsedHour in 0..23
-    val minuteValid = parsedMinute != null && parsedMinute in 0..59
     val durationValid = parsedDuration != null && parsedDuration in 15..480
+    val hour24 = when {
+        hour12 == 12 && !isPm -> 0
+        hour12 == 12 && isPm -> 12
+        isPm -> hour12 + 12
+        else -> hour12
+    }
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = planner.inkPrimary,
+        unfocusedBorderColor = planner.ruleStrong,
+        focusedLabelColor = planner.inkPrimary,
+        unfocusedLabelColor = planner.inkSecondary,
+        cursorColor = planner.inkPrimary,
+        focusedTextColor = planner.inkPrimary,
+        unfocusedTextColor = planner.inkPrimary,
+        errorBorderColor = MaterialTheme.colorScheme.error,
+        errorLabelColor = MaterialTheme.colorScheme.error,
+        errorCursorColor = MaterialTheme.colorScheme.error
+    )
+
+    val chipColors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = planner.inkPrimary,
+        selectedLabelColor = planner.paperSheet,
+        containerColor = planner.paperSheet,
+        labelColor = planner.inkPrimary
+    )
 
     if (confirmDelete && onDelete != null) {
         ConfirmDangerDialog(
@@ -567,24 +606,52 @@ fun ClassEditDialog(
         )
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 20.dp)
+                .widthIn(max = 460.dp)
                 .testTag("class_edit_dialog"),
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = planner.paperSheet),
+            border = BorderStroke(1.dp, planner.ruleStrong)
         ) {
-            Column(
-                modifier = Modifier
-                    .padding(20.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, top = 16.dp, end = 12.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (classBlock == null) "Add Course" else "Edit Course",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = planner.inkPrimary
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Filled.Close, contentDescription = "Close", tint = planner.inkPrimary)
+                    }
+                }
+                HorizontalDivider(color = planner.ruleFine)
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                ) {
+
                 Text(
-                    text = if (classBlock == null) "Add Course" else "Edit Course",
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(bottom = 14.dp)
+                    text = "COURSE DETAILS",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = planner.inkSecondary,
+                    modifier = Modifier.padding(bottom = 6.dp)
                 )
 
                 OutlinedTextField(
@@ -594,9 +661,11 @@ fun ClassEditDialog(
                         if (it.isNotBlank()) nameError = false
                     },
                     label = { Text("Course / Subject Name *") },
+                    placeholder = { Text("e.g. Calculus II") },
                     isError = nameError,
                     supportingText = if (nameError) ({ Text("Course name is required") }) else null,
                     singleLine = true,
+                    colors = fieldColors,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 10.dp)
@@ -607,7 +676,9 @@ fun ClassEditDialog(
                     value = professor,
                     onValueChange = { professor = it },
                     label = { Text("Instructor (Optional)") },
+                    placeholder = { Text("e.g. Dr. Santos") },
                     singleLine = true,
+                    colors = fieldColors,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 10.dp)
@@ -618,95 +689,277 @@ fun ClassEditDialog(
                     value = room,
                     onValueChange = { room = it },
                     label = { Text("Room / Location (Optional)") },
+                    placeholder = { Text("e.g. Room 302") },
                     singleLine = true,
+                    colors = fieldColors,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 14.dp)
+                        .padding(bottom = 16.dp)
                         .testTag("input_room")
                 )
 
-                Text("Day Assignment", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = "SCHEDULE",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = planner.inkSecondary,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp, bottom = 12.dp)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        .padding(bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val limit = if (settings.showWeekends) 7 else 6
-                    for (i in 0..limit) {
-                        FilterChip(
-                            selected = dayOfWeek == i,
-                            onClick = { dayOfWeek = i },
-                            label = { Text(ScheduleLayoutHelper.dayShortName(i)) }
-                        )
+                    Surface(
+                        color = if (!isQueued) planner.inkPrimary else planner.surfaceVariant,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, if (!isQueued) planner.inkPrimary else planner.ruleStrong),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { isQueued = false }
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Assign Time",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (!isQueued) planner.paperSheet else planner.inkPrimary
+                            )
+                        }
+                    }
+                    Surface(
+                        color = if (isQueued) planner.inkPrimary else planner.surfaceVariant,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, if (isQueued) planner.inkPrimary else planner.ruleStrong),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { isQueued = true }
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Save to Queue",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (isQueued) planner.paperSheet else planner.inkPrimary
+                            )
+                        }
                     }
                 }
 
-                if (dayOfWeek > 0) {
-                    Text("Start Time (24-Hour)", style = MaterialTheme.typography.labelLarge)
+                if (isQueued) {
+                    Surface(
+                        color = planner.surfaceVariant,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, planner.ruleFine),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp)
+                    ) {
+                        Text(
+                            text = "Saved to Queue with no fixed day or time yet. Place it manually later or use Auto-Place.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = planner.inkSecondary,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                } else {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 6.dp, bottom = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            .padding(bottom = 12.dp)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        OutlinedTextField(
-                            value = startHourText,
-                            onValueChange = { v -> startHourText = v.filter { it.isDigit() }.take(2) },
-                            label = { Text("Hour (0–23)") },
-                            isError = !hourValid,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = startMinuteText,
-                            onValueChange = { v -> startMinuteText = v.filter { it.isDigit() }.take(2) },
-                            label = { Text("Min (0–59)") },
-                            isError = !minuteValid,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
+                        val limit = if (settings.showWeekends) 7 else 6
+                        for (i in 1..limit) {
+                            FilterChip(
+                                selected = scheduledDay == i,
+                                onClick = { scheduledDay = i },
+                                label = { Text(ScheduleLayoutHelper.dayShortName(i)) },
+                                colors = chipColors
+                            )
+                        }
+                    }
+
+                    val startLabel = ScheduleLayoutHelper.formatTime12h(hour24, minute)
+                    val endTotal = (hour24 * 60 + minute + (parsedDuration ?: 60)).coerceAtMost(23 * 60 + 59)
+                    val endLabel = ScheduleLayoutHelper.formatTime12h(endTotal / 60, endTotal % 60)
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Start Time", style = MaterialTheme.typography.labelLarge, color = planner.inkPrimary)
+                        Text(
+                            text = "$startLabel – $endLabel",
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                            color = planner.inkSecondary
                         )
                     }
-                    if (hourValid && minuteValid) {
-                        Text(
-                            text = "Starts at ${ScheduleLayoutHelper.formatTime12h(parsedHour!!, parsedMinute!!)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(bottom = 10.dp)
-                        )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Hour 12-hour stepper
+                        Surface(
+                            color = planner.surfaceVariant,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, planner.ruleStrong),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                IconButton(
+                                    onClick = { hour12 = if (hour12 <= 1) 12 else hour12 - 1 },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(Icons.Filled.Remove, contentDescription = "Decrease hour", tint = planner.inkPrimary, modifier = Modifier.size(16.dp))
+                                }
+                                Text(
+                                    text = hour12.toString(),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = planner.inkPrimary
+                                )
+                                IconButton(
+                                    onClick = { hour12 = if (hour12 >= 12) 1 else hour12 + 1 },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(Icons.Filled.Add, contentDescription = "Increase hour", tint = planner.inkPrimary, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+
+                        Text(":", style = MaterialTheme.typography.titleMedium, color = planner.inkSecondary)
+
+                        // Minute 5-min stepper (tap center to cycle :00 / :15 / :30 / :45)
+                        Surface(
+                            color = planner.surfaceVariant,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, planner.ruleStrong),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                IconButton(
+                                    onClick = { minute = (minute - 5 + 60) % 60 },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(Icons.Filled.Remove, contentDescription = "Decrease minute", tint = planner.inkPrimary, modifier = Modifier.size(16.dp))
+                                }
+                                Text(
+                                    text = minute.toString().padStart(2, '0'),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = planner.inkPrimary,
+                                    modifier = Modifier.clickable {
+                                        minute = when {
+                                            minute < 15 -> 15
+                                            minute < 30 -> 30
+                                            minute < 45 -> 45
+                                            else -> 0
+                                        }
+                                    }
+                                )
+                                IconButton(
+                                    onClick = { minute = (minute + 5) % 60 },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(Icons.Filled.Add, contentDescription = "Increase minute", tint = planner.inkPrimary, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+
+                        // AM / PM segmented pill
+                        Surface(
+                            color = planner.surfaceVariant,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, planner.ruleStrong)
+                        ) {
+                            Row(modifier = Modifier.padding(3.dp)) {
+                                listOf(false to "AM", true to "PM").forEach { (pmFlag, label) ->
+                                    val selected = isPm == pmFlag
+                                    Surface(
+                                        color = if (selected) planner.inkPrimary else Color.Transparent,
+                                        shape = RoundedCornerShape(7.dp),
+                                        modifier = Modifier.clickable { isPm = pmFlag }
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = if (selected) planner.paperSheet else planner.inkSecondary,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
-                Text("Duration (Minutes)", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = "DURATION",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = planner.inkSecondary,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp)
+                        .padding(bottom = if (useCustomDuration) 8.dp else 14.dp)
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    listOf(45, 60, 75, 90, 120, 180).forEach { preset ->
+                    durationPresets.forEach { preset ->
                         FilterChip(
-                            selected = parsedDuration == preset,
-                            onClick = { durationText = preset.toString() },
-                            label = { Text("${preset}m") }
+                            selected = !useCustomDuration && parsedDuration == preset,
+                            onClick = {
+                                useCustomDuration = false
+                                durationText = preset.toString()
+                            },
+                            label = { Text(ScheduleLayoutHelper.formatDuration(preset)) },
+                            colors = chipColors
                         )
                     }
+                    FilterChip(
+                        selected = useCustomDuration,
+                        onClick = { useCustomDuration = !useCustomDuration },
+                        label = { Text("Custom") },
+                        colors = chipColors
+                    )
                 }
-                OutlinedTextField(
-                    value = durationText,
-                    onValueChange = { v -> durationText = v.filter { it.isDigit() }.take(3) },
-                    label = { Text("Custom minutes (15–480)") },
-                    isError = !durationValid,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp, bottom = 14.dp)
-                )
+
+                AnimatedVisibility(visible = useCustomDuration) {
+                    OutlinedTextField(
+                        value = durationText,
+                        onValueChange = { v -> durationText = v.filter { it.isDigit() }.take(3) },
+                        label = { Text("Custom minutes (15–480)") },
+                        isError = !durationValid,
+                        supportingText = if (!durationValid) ({ Text("Enter between 15 and 480 minutes") }) else null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        colors = fieldColors,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 14.dp)
+                    )
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -859,6 +1112,7 @@ fun ClassEditDialog(
                                 },
                                 label = { Text("Hex Code") },
                                 singleLine = true,
+                                colors = fieldColors,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("hex_code_input")
@@ -867,8 +1121,13 @@ fun ClassEditDialog(
                     }
                 }
 
+                }
+
+                HorizontalDivider(color = planner.ruleFine)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -885,25 +1144,25 @@ fun ClassEditDialog(
                         Spacer(modifier = Modifier.width(1.dp))
                     }
 
-                    Row {
-                        TextButton(onClick = onDismiss) { Text("Cancel") }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = onDismiss) {
+                            Text("Cancel", color = planner.inkSecondary)
+                        }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Button(
+                        ClayPrimaryButton(
                             onClick = {
                                 if (name.isBlank()) {
                                     nameError = true
-                                    return@Button
+                                    return@ClayPrimaryButton
                                 }
-                                val h = (parsedHour ?: 9).coerceIn(0, 23)
-                                val m = (parsedMinute ?: 0).coerceIn(0, 59)
+                                val targetDay = if (isQueued) 0 else scheduledDay
                                 val d = (parsedDuration ?: 60).coerceIn(15, 480)
-                                onSave(name.trim(), professor.trim(), room.trim(), dayOfWeek, h, m, d, colorHex)
+                                onSave(name.trim(), professor.trim(), room.trim(), targetDay, hour24, minute, d, colorHex)
                             },
-                            enabled = (dayOfWeek == 0 || (hourValid && minuteValid)) && durationValid,
-                            shape = RoundedCornerShape(8.dp),
+                            enabled = durationValid,
                             modifier = Modifier.testTag("save_class_button")
                         ) {
-                            Text("Save")
+                            Text(if (classBlock == null) "Add Course" else "Save")
                         }
                     }
                 }

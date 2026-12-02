@@ -97,10 +97,10 @@ object ScheduleTheme {
 
 private val DarkColorScheme =
     darkColorScheme(
-        primary = DeskPrimary,
-        onPrimary = DeskOnPrimary,
-        primaryContainer = DeskPrimaryContainer,
-        onPrimaryContainer = DeskOnPrimaryContainer,
+        primary = DeskOnSurface,
+        onPrimary = DeskSurface,
+        primaryContainer = DeskSurfaceVariant,
+        onPrimaryContainer = DeskOnSurface,
         secondary = DeskSecondary,
         onSecondary = DeskOnSecondary,
         secondaryContainer = DeskSecondaryContainer,
@@ -124,10 +124,10 @@ private val DarkColorScheme =
 
 private val LightColorScheme =
     lightColorScheme(
-        primary = PaperPrimary,
-        onPrimary = PaperOnPrimary,
-        primaryContainer = PaperPrimaryContainer,
-        onPrimaryContainer = PaperOnPrimaryContainer,
+        primary = PaperOnSurface,
+        onPrimary = PaperSurface,
+        primaryContainer = PaperSurfaceVariant,
+        onPrimaryContainer = PaperOnSurface,
         secondary = PaperSecondary,
         onSecondary = PaperOnSecondary,
         secondaryContainer = PaperSecondaryContainer,

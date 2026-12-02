@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsDisplayed
+import com.example.ui.dialogs.ClassEditDialog
 import com.example.ui.dialogs.SettingsDialog
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
@@ -485,6 +486,37 @@ class UiAfterCaptureTest {
         } finally {
             vm.viewModelScope.cancel()
             ScheduleDatabase.resetForTest()
+        }
+    }
+
+    @Test
+    fun captureAfter_add_course_light() {
+        var savedName = ""
+        var savedDay = -1
+        composeTestRule.setContent {
+            ScheduleMakerTheme(darkTheme = false) {
+                ClassEditDialog(
+                    classBlock = null,
+                    settings = sampleSettings,
+                    onDismiss = {},
+                    onSave = { name, _, _, day, _, _, _, _ ->
+                        savedName = name
+                        savedDay = day
+                    }
+                )
+            }
+        }
+        composeTestRule.onNodeWithTag("class_edit_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("input_subject_name").performTextReplacement("Calculus II")
+        composeTestRule.onNodeWithText("Assign Time").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Save to Queue").assertIsDisplayed()
+        composeTestRule.onNodeWithText("9:00 AM – 10:00 AM").assertIsDisplayed()
+        composeTestRule.onRoot().captureRoboImage("src/test/screenshots/after/add_course_light.png")
+
+        composeTestRule.onNodeWithTag("save_class_button").performClick()
+        composeTestRule.runOnIdle {
+            assertTrue(savedName == "Calculus II")
+            assertTrue(savedDay == 1)
         }
     }
 }
